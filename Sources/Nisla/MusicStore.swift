@@ -157,6 +157,7 @@ enum NativeMusic {
     @Published var remoteArtwork: Bool { didSet { preferences.set(remoteArtwork, forKey: "musicRemoteArtwork") } }
     @Published private(set) var track: MusicTrack?
     @Published private(set) var busy = false
+    @Published private(set) var controlling = false
     @Published private(set) var status = "音乐功能尚未启用"
     @Published private(set) var outputVolume: Double?
     private var generation = UUID()
@@ -183,7 +184,7 @@ enum NativeMusic {
     }
 
     func refresh(automatic: Bool = false) async {
-        guard enabled, !busy else { return }
+        guard enabled, !busy, !controlling else { return }
         busy = true
         defer { busy = false }
         let token = generation
@@ -229,9 +230,19 @@ enum NativeMusic {
     }
 
     func control(_ command: MusicCommand) async {
-        guard enabled, !busy, let track else { return }
-        busy = true
+        guard enabled, !controlling else { return }
+        controlling = true
+        defer { controlling = false }
         let token = generation
+        // A timer refresh must not silently consume a user click. Finish that
+        // read before choosing the command target; suppress new timer reads.
+        while busy {
+            do { try await Task.sleep(for: .milliseconds(20)) }
+            catch { return }
+            guard generation == token else { return }
+        }
+        guard generation == token, enabled, let track else { return }
+        busy = true
         do {
             if track.player.usesNowPlaying {
                 try await backend.controlSystem(command, track)
@@ -243,7 +254,13 @@ enum NativeMusic {
             return
         }
         busy = false
-        if generation == token { await refresh() }
+        // Give the player time to publish the result, without resending the action.
+        do { try await Task.sleep(for: .milliseconds(250)) }
+        catch { return }
+        if generation == token {
+            controlling = false
+            await refresh()
+        }
     }
 
     func open(_ player: MusicPlayer) {

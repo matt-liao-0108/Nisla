@@ -3,6 +3,9 @@ import AppKit
 
 @main struct CalendarChecks {
     static func main() {
+        precondition(AgendaRules.eventURL(identifier: "event/one?#")?.absoluteString == "ical://ekevent/event%2Fone%3F%23?method=show&options=more")
+        precondition(AgendaRules.eventURL(identifier: "") == nil)
+        print("PASS: calendar event links encode identifiers without changing URL structure")
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
         let date = calendar.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 12))!

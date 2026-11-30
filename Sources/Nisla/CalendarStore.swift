@@ -18,9 +18,18 @@ struct AgendaEntry: Identifiable {
     let start: Date?
     let end: Date?
     let allDay: Bool
+    var openURL: URL? = nil
 }
 
 enum AgendaRules {
+    static func eventURL(identifier: String) -> URL? {
+        guard !identifier.isEmpty else { return nil }
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?#%")
+        guard let encoded = identifier.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "ical://ekevent/\(encoded)?method=show&options=more")
+    }
+
     static func window(for date: Date, calendar: Calendar = .current) -> DateInterval? {
         guard let month = calendar.dateInterval(of: .month, for: date),
               let weekEnd = calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: date)) else { return nil }
@@ -124,7 +133,7 @@ enum AgendaRules {
                 .filter { AgendaRules.overlaps(start: $0.startDate, end: $0.endDate, day: range) }
                 .sorted { $0.startDate < $1.startDate }
                 .enumerated().map { index, event in
-                    AgendaEntry(id: "\(event.eventIdentifier ?? "event")-\(index)", title: event.title ?? "无标题日程", calendar: event.calendar.title, color: NSColor(cgColor: event.calendar.cgColor) ?? .systemBlue, start: event.startDate, end: event.endDate, allDay: event.isAllDay)
+                    AgendaEntry(id: "\(event.eventIdentifier ?? "event")-\(index)", title: event.title ?? "无标题日程", calendar: event.calendar.title, color: NSColor(cgColor: event.calendar.cgColor) ?? .systemBlue, start: event.startDate, end: event.endDate, allDay: event.isAllDay, openURL: AgendaRules.eventURL(identifier: event.calendarItemIdentifier))
                 }
         } else { events = [] }
         guard hasReminders, !lists.isEmpty else { reminders = []; return }
@@ -140,6 +149,22 @@ enum AgendaRules {
                 }.sorted(by: AgendaRules.reminderOrder)
             }
         }
+    }
+
+    func open(_ entry: AgendaEntry, reminder: Bool) {
+        if reminder {
+            // Reminders owns todos; Calendar cannot display a reminder item.
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.reminders") else {
+                error = "无法打开提醒事项"; return
+            }
+            NSWorkspace.shared.openApplication(at: app, configuration: .init()) { _, failure in
+                if failure != nil { Task { @MainActor in self.error = "无法打开提醒事项" } }
+            }
+        } else if let url = entry.openURL {
+            if !NSWorkspace.shared.open(url) { error = "无法打开系统日历" }
+        } else if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
+            NSWorkspace.shared.openApplication(at: app, configuration: .init())
+        } else { error = "无法打开系统日历" }
     }
 
     private func source(_ calendar: EKCalendar, reminders: Bool) -> CalendarSource {

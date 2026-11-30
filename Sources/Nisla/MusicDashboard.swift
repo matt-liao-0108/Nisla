@@ -126,6 +126,7 @@ struct MusicDashboard: View {
                 .overlay(alignment: .bottom) {
                     if shuffleActive { Circle().fill(Color(red: 0.12, green: 0.82, blue: 0.48)).frame(width: 4, height: 4).padding(.bottom, 2) }
                 }
+                .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
         }.buttonStyle(MusicControlStyle()).disabled(busy).help(title).accessibilityLabel(title)
     }

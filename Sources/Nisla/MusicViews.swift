@@ -38,7 +38,7 @@ struct MusicShelf: View {
     @ObservedObject private var music = MusicStore.shared
     @State private var availableWidth: CGFloat = 0
     var body: some View {
-        MusicDashboard(track: music.track, enabled: music.enabled, busy: music.busy,
+        MusicDashboard(track: music.track, enabled: music.enabled, busy: music.controlling,
                        status: music.status, remoteArtwork: music.remoteArtwork, selectedPlayer: $music.selectedPlayer,
                        command: { command in Task { await music.control(command) } },
                        open: { music.open($0) }, enable: { music.enabled = true }, refresh: { Task { await music.refresh() } },

@@ -19,7 +19,9 @@ enum NowPlayingBridge {
     }
 
     static func sameTarget(_ lhs: MusicTrack, _ rhs: MusicTrack) -> Bool {
-        lhs.player == rhs.player && lhs.title == rhs.title && lhs.artist == rhs.artist
+        // A track change within the same player is expected after Next/Previous.
+        // Only a different application makes the command target unsafe.
+        lhs.player == rhs.player
     }
 
     static func parse(_ data: Data) throws -> MusicTrack? {

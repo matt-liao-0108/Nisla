@@ -4,6 +4,10 @@ import Foundation
 /// is translated; filenames, notes, song titles and session content stay intact.
 enum LocalizationCatalog {
     static let english: [String: String] = [
+        "无法打开提醒事项": "Unable to open Reminders",
+        "无法打开系统日历": "Unable to open Calendar",
+        "在提醒事项中打开": "Open in Reminders",
+        "在系统日历中打开": "Open in Calendar",
         "正在调用工具：%@": "Running tool: %@",
         "工具执行结束，继续处理中…": "Tool finished; continuing…",
         "正在处理任务，新的进展会显示在这里…": "Working on your task. New progress will appear here…",

@@ -12,6 +12,7 @@ struct CalendarDashboard: View {
     let error: String?
     let authorize: (Bool) -> Void
     let refresh: () -> Void
+    var openEntry: (AgendaEntry, Bool) -> Void = { _, _ in }
     var onHeightChange: (Int) -> Void = { _ in }
     @State private var showReminders = false
     private let accent = Color(red: 1, green: 0.40, blue: 0.34)
@@ -138,6 +139,7 @@ struct CalendarDashboard: View {
     }
 
     private func entryRow(_ entry: AgendaEntry, reminder: Bool) -> some View {
+        Button { openEntry(entry, reminder) } label: {
         HStack(spacing: 8) {
             if reminder { Image(systemName: "circle").font(.system(size: 13)).foregroundStyle(Color(nsColor: entry.color)) }
             else { RoundedRectangle(cornerRadius: 2).fill(Color(nsColor: entry.color)).frame(width: 2, height: 23) }
@@ -148,7 +150,10 @@ struct CalendarDashboard: View {
             Spacer(minLength: 0)
         }.padding(.horizontal, 7).padding(.vertical, 4)
             .background(Color(nsColor: entry.color).opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
             .help(entry.title + " · " + entry.calendar)
+            .accessibilityLabel(entry.title + " · " + L10n.text(reminder ? "在提醒事项中打开" : "在系统日历中打开"))
     }
 
     private func timeLabel(_ entry: AgendaEntry, reminder: Bool) -> String {

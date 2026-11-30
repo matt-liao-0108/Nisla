@@ -50,6 +50,8 @@ import Foundation
         let browserSystem = try NowPlayingBridge.parse(Data(#"{"bundleIdentifier":"com.browser","title":"Other"}"#.utf8))
         precondition(emptySystem == nil && browserSystem == nil)
         precondition(!NowPlayingBridge.sameTarget(netease, qq))
+        let changedSong = MusicTrack(player: .netease, title: "Next song", artist: "Other artist", album: "", playing: true, duration: 180, position: 0, artworkURL: nil)
+        precondition(NowPlayingBridge.sameTarget(netease, changedSong))
         print("PASS: system source filtering, helper parent IDs, seconds, paused progress and bad artwork")
 
         var reads = 0, controls = 0, fail = false
@@ -86,6 +88,26 @@ import Foundation
         precondition(routed.track?.player == .apple)
         precondition(reads == failedReads + 1)
         print("PASS: opt-in, system/native routing, selected-source mismatch, failure retry gate and native fallback")
+
+        var refreshing = false
+        var delivered = 0
+        let slowBackend = MusicBackend(running: { $0 == .apple }, queryNative: { _ in
+            refreshing = true
+            try await Task.sleep(for: .milliseconds(100))
+            refreshing = false
+            return apple
+        }, querySystem: { nil }, controlNative: { _, _ in
+            precondition(!refreshing)
+            delivered += 1
+        }, controlSystem: { _, _ in preconditionFailure("unexpected system command") })
+        let concurrent = MusicStore(preferences: isolated, backend: slowBackend)
+        concurrent.enabled = true
+        let read = Task { await concurrent.refresh(automatic: true) }
+        while !refreshing { await Task.yield() }
+        await concurrent.control(.next)
+        await read.value
+        precondition(delivered == 1 && !concurrent.busy && !concurrent.controlling)
+        print("PASS: a click during polling waits for the read and sends exactly one command")
 
         let fixture = try await NowPlayingBridge.run(program: URL(fileURLWithPath: "/usr/bin/perl"), arguments: ["-e", "print qq({\\\"bundleIdentifier\\\":\\\"com.tencent.QQMusicMac\\\",\\\"title\\\":\\\"Fixture\\\",\\\"playing\\\":true});"])
         let fixtureTrack = try NowPlayingBridge.parse(fixture)

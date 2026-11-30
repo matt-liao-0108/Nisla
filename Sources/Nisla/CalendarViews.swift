@@ -54,6 +54,7 @@ struct CalendarShelf: View {
                           loading: calendar.loading, error: calendar.error,
                           authorize: { reminders in Task { await calendar.authorize(reminders: reminders) } },
                           refresh: { calendar.refresh() },
+                          openEntry: { entry, reminder in calendar.open(entry, reminder: reminder) },
                           onHeightChange: { rows in
                               if store.calendarWeekRows != rows { store.calendarWeekRows = rows }
                           })
