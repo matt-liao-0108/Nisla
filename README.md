@@ -19,15 +19,23 @@ Nisla 是一个原生 macOS 屏幕边缘收纳与实时活动工具。把文字�
 
 项目仍处于测试阶段，欢迎反馈使用体验和兼容性问题。
 
-## 0.2.59 更新
+## 0.2.60 更新
 
-- 新增收起时活动优先级设置，以及会话项目名、搜索和当前名称读取；默认排除归档会话。
+- 会话列表增加项目名、搜索与当前名称读取，合并本地及服务记录，默认排除归档会话。
+- 新增收起时活动优先级：自动、Agent 优先、音乐优先。
+- 收纳卡片、右键菜单和预览支持显示保存位置；便签、文字和链接定位共享数据文件。
+
+版本 `0.2.60`，构建号 `63`。相关回归检查通过，实际界面仍需安装后验证。详见 [发布说明](docs/releases/v0.2.60.md)。
+
+**English:** Version 0.2.60 (build 63) adds conversation search and project labels, compact activity priority settings, and saved-location actions. Live UI still needs verification.
+
+## 0.2.59 更新
 
 - 修复音乐刷新期间控制点击被忽略及切歌后播放来源误判的问题，扩大音乐按钮点击区域。
 - 点击日程尝试在系统日历中定位对应事件；点击待办打开提醒事项，暂不保证选中具体条目。
-- 版本 `0.2.59`，构建号 `62`。音乐与日历回归检查通过，真实播放器及系统跳转仍需实测。详见 [发布说明](docs/releases/v0.2.59.md)。
+- 版本 `0.2.59`，构建号 `61`。音乐与日历回归检查通过，真实播放器及系统跳转仍需实测。详见 [发布说明](docs/releases/v0.2.59.md)。
 
-**English:** Version 0.2.59 (build 62) fixes music controls during polling and source validation after track changes. Events open Calendar links; todos open Reminders. Live integration still needs verification.
+**English:** Version 0.2.59 (build 61) fixes music controls during polling and source validation after track changes. Events open Calendar links; todos open Reminders. Live integration still needs verification.
 
 ## 0.2.58 更新
 
