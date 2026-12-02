@@ -59,6 +59,31 @@ import AppKit
         precondition(store.visibleCodexSessions.map(\.id) == ["main"], "Local provenance must enrich older server responses")
         store.connectedCodexSessions = [serverReview]
         precondition(store.visibleCodexSessions.map(\.id) == ["main"], "An internal-only server page must not hide local main conversations")
+        let localTitle = CodexSession(id: "main", title: "Renamed in Codex", project: "/workspace/Island", modifiedAt: Date(timeIntervalSince1970: 100), isRunning: false)
+        let remoteTitle = CodexSession(id: "main", title: "Old preview", project: "", modifiedAt: Date(timeIntervalSince1970: 200), isRunning: false)
+        let merged = CodexSessionCatalog.merge(local: [localTitle], remote: [remoteTitle, child])
+        precondition(merged.count == 2)
+        let matched = merged.first { $0.id == "main" }!
+        precondition(matched.title == "Renamed in Codex" && matched.project == "/workspace/Island")
+        precondition(matched.modifiedAt == localTitle.modifiedAt)
+        precondition(CodexSessionCatalog.matches(matched, query: "island"))
+        precondition(CodexSessionCatalog.matches(matched, query: "Renamed"))
+        precondition(!CodexSessionCatalog.matches(matched, query: "missing"))
+        let database = folder.appendingPathComponent(".codex/state_99.sqlite")
+        let sqlite = Process()
+        sqlite.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        sqlite.arguments = [database.path, "CREATE TABLE threads (id TEXT, title TEXT, name TEXT, cwd TEXT, updated_at INTEGER, source TEXT, rollout_path TEXT, archived INTEGER); INSERT INTO threads VALUES ('desktop', 'Old title', 'Desktop name', '/work/Island', 123, 'vscode', '/fixture', 0); INSERT INTO threads VALUES ('archived', 'Archived', NULL, '/work', 124, 'vscode', '/fixture', 1);"]
+        try sqlite.run(); sqlite.waitUntilExit()
+        precondition(sqlite.terminationStatus == 0)
+        let catalog = CodexSessionCatalog.read(home: folder)
+        precondition(catalog.count == 1 && catalog[0].id == "desktop")
+        precondition(catalog[0].title == "Desktop name" && catalog[0].project == "/work/Island")
+        precondition(catalog[0].modifiedAt == Date(timeIntervalSince1970: 123))
+        let priorityPreferences = UserDefaults(suiteName: "NislaPriority-" + UUID().uuidString)!
+        let priorityStore = PinStore(storageDirectory: folder, preferences: priorityPreferences, interactive: false)
+        priorityStore.activityPriority = "music"
+        let restoredStore = PinStore(storageDirectory: folder, preferences: priorityPreferences, interactive: false)
+        precondition(restoredStore.activityPriority == "music")
         let old = try JSONEncoder().encode(main)
         let decoded = try JSONDecoder().decode(CodexSession.self, from: old)
         precondition(decoded.internalKind == nil)

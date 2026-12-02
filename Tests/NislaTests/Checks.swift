@@ -82,6 +82,13 @@ struct Checks {
         print("PASS: real preference loading persists the one-time migration and preserves subsequent manual floating")
         let defaults = UserDefaults(suiteName: "IslandChecks-" + UUID().uuidString)!
         let store = PinStore(storageDirectory: directory, preferences: defaults, interactive: false)
+        let locationStore = PinStore(storageDirectory: directory.appendingPathComponent("locations"), preferences: defaults, interactive: false)
+        let locationNote = PinItem(kind: .text, title: "Fixture", payload: "fixture note")
+        let locationFile = PinItem(kind: .file, title: "Fixture file", payload: directory.appendingPathComponent("fixture.txt").path)
+        locationStore.items = [locationNote, locationFile]
+        precondition(locationStore.savedLocation(for: locationNote)?.lastPathComponent == "pins.json")
+        precondition(locationStore.savedLocation(for: locationFile)?.path == locationFile.payload)
+        precondition(locationStore.savedLocation(for: PinItem(kind: .text, title: "Missing", payload: "")) == nil)
         store.selectedTab = 3
         precondition(store.bodyHeight == 188)
         store.musicHasTrack = true
@@ -114,7 +121,7 @@ struct Checks {
         store.showRecentSessions = true
         store.codexSessions = layoutSessions
         store.connectedCodexSessions = [layoutSessions[0]]
-        precondition(store.bodyHeight == 134 && store.visibleCodexSessions.count == 1)
+        precondition(store.bodyHeight == 308 && store.visibleCodexSessions.count == 6, "A partial server page must not hide local conversations")
         store.connectedCodexSessions = []
         precondition(store.bodyHeight == 308 && store.visibleCodexSessions.count == 6)
         store.pinnedSessions = []; store.codexSessions = []

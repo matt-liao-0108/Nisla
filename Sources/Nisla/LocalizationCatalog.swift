@@ -4,6 +4,19 @@ import Foundation
 /// is translated; filenames, notes, song titles and session content stay intact.
 enum LocalizationCatalog {
     static let english: [String: String] = [
+        "显示保存位置": "Reveal saved location",
+        "保存位置": "Saved location",
+        "保存在共享数据文件中": "Stored in the shared data file",
+        "保存位置不存在或无法访问": "Saved location does not exist or is inaccessible",
+        "没有匹配的会话": "No matching conversations",
+        "收起时活动优先级": "Compact activity priority",
+        "自动（跟随上次选择的页面）": "Automatic (follow last selected tab)",
+        "Agent 优先（Codex / Cursor）": "Prefer Agent (Codex / Cursor)",
+        "音乐优先": "Prefer music",
+        "Agent 与音乐同时活动时按此设置展示；优先项未活动时显示另一项，不切换展开页面。": "Choose what appears when Agent and music are both active. If the preferred source is inactive, show the other. The expanded tab stays unchanged.",
+        "显示自动审查与子任务（只读）": "Show automated reviews and subtasks (read-only)",
+        "搜索会话名称、项目或 ID": "Search name, project or ID",
+        "项目未知": "Unknown project",
         "无法打开提醒事项": "Unable to open Reminders",
         "无法打开系统日历": "Unable to open Calendar",
         "在提醒事项中打开": "Open in Reminders",

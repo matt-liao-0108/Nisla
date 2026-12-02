@@ -29,6 +29,9 @@ final class PinStore: ObservableObject {
     @Published var agentProvider = "codex" {
         didSet { preferences.set(agentProvider, forKey: "agentProvider"); dismissPreviews() }
     }
+    @Published var activityPriority = "automatic" {
+        didSet { preferences.set(activityPriority, forKey: "activityPriority") }
+    }
     @Published var cursorSessionCount = 0
     @Published var cursorActiveTitle: String?
     @Published var cursorWaiting = false
@@ -142,8 +145,7 @@ final class PinStore: ObservableObject {
     var visibleCodexSessions: [CodexSession] {
         let sessions: [CodexSession]
         if showRecentSessions {
-            sessions = (connectedCodexSessions.isEmpty ? codexSessions : connectedCodexSessions)
-                .map { SessionProvenance.enriched($0, local: codexSessions) }
+            sessions = CodexSessionCatalog.merge(local: codexSessions, remote: connectedCodexSessions)
         } else {
             sessions = pinnedSessions.map { pin in
                 SessionProvenance.enriched(codexSessions.first(where: { $0.id == pin.id })
@@ -196,6 +198,8 @@ final class PinStore: ObservableObject {
         self.storageDirectory = storageDirectory
         self.preferences = preferences
         self.interactive = interactive
+        let savedPriority = preferences.string(forKey: "activityPriority") ?? "automatic"
+        activityPriority = ["automatic", "agent", "music"].contains(savedPriority) ? savedPriority : "automatic"
         agentProvider = preferences.string(forKey: "agentProvider") == "cursor" ? "cursor" : "codex"
         if let data = preferences.data(forKey: "options"), let saved = try? decoder.decode(IslandOptions.self, from: data) {
             options = saved.validated()
@@ -363,10 +367,23 @@ final class PinStore: ObservableObject {
         }
     }
 
+    func savedLocation(for item: PinItem) -> URL? {
+        guard let current = items.first(where: { $0.id == item.id }) else { return nil }
+        if [.image, .file, .folder].contains(current.kind) {
+            return URL(fileURLWithPath: current.payload)
+        }
+        // Notes, text and links are records in the shared store, not individual files.
+        return storageURL
+    }
+
     func revealInFinder(_ item: PinItem) {
         guard let current = items.first(where: { $0.id == item.id }),
-              [.image, .file, .folder].contains(current.kind), validate(current) else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: current.payload)])
+              let location = savedLocation(for: current) else { return }
+        if [.image, .file, .folder].contains(current.kind) && !validate(current) { return }
+        guard fm.fileExists(atPath: location.path) else {
+            notice = "保存位置不存在或无法访问"; return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([location])
     }
 
     func refreshCodex() {
@@ -401,6 +418,7 @@ final class PinStore: ObservableObject {
                 candidates.append((url, attrs.contentModificationDate ?? .distantPast))
             }
         }
+        let catalog = CodexSessionCatalog.read(home: home)
         var found: [CodexSession] = []
         var seen = Set<String>()
         var mainCount = 0, internalCount = 0
@@ -409,6 +427,7 @@ final class PinStore: ObservableObject {
                 let id = url.deletingPathExtension().lastPathComponent
                 let parts = id.split(separator: "-")
                 let compactID = parts.count > 4 ? parts.suffix(5).joined(separator: "-") : id
+                guard !url.path.contains("/archived_sessions/") || retaining.contains(compactID) else { continue }
                 guard index < 1000 || retaining.contains(compactID) else { continue }
                 guard seen.insert(compactID).inserted else { continue }
                 let provenance = SessionProvenance.read(url)
@@ -417,7 +436,7 @@ final class PinStore: ObservableObject {
                 if internalSession { internalCount += 1 } else { mainCount += 1 }
                 found.append(CodexSession(id: compactID, title: titles[compactID] ?? sessionTitle(from: url) ?? "会话 \(compactID.prefix(8))", project: "本机会话", modifiedAt: date, isRunning: false, sourcePath: url.path, internalKind: provenance.kind, parentThreadID: provenance.parent))
         }
-        return found
+        return CodexSessionCatalog.merge(local: catalog, remote: found)
     }
 
     nonisolated private static func sessionTitle(from url: URL) -> String? {

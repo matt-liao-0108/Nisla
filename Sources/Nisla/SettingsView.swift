@@ -112,6 +112,13 @@ struct SettingsView: View {
                     Text(L10n.text("关闭后立即隐藏对应 Tab；至少保留一个页面。仅控制页面显示，不删除数据、不撤销授权，也不停止已连接的 Agent 任务。天气接入后也会出现在这里。")).font(.caption).foregroundStyle(.secondary)
                 }
                 Section(L10n.text("外观与布局")) {
+                    Picker(L10n.text("收起时活动优先级"), selection: $store.activityPriority) {
+                        Text(L10n.text("自动（跟随上次选择的页面）")).tag("automatic")
+                        Text(L10n.text("Agent 优先（Codex / Cursor）")).tag("agent")
+                        Text(L10n.text("音乐优先")).tag("music")
+                    }
+                    Text(L10n.text("Agent 与音乐同时活动时按此设置展示；优先项未活动时显示另一项，不切换展开页面。"))
+                        .font(.caption).foregroundStyle(.secondary)
                     Picker(L10n.text("展示方式"), selection: Binding(
                         get: { store.options.preferredPresentation },
                         set: { selection in

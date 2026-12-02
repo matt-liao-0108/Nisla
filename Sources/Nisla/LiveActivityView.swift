@@ -14,11 +14,13 @@ struct CompactActivity {
     var cursor = false
 
     static func resolve(selectedTab: Int, codexVisible: Bool, running: Int, waiting: Int,
-                        completed: Bool, codexTitle: String, musicVisible: Bool, track: MusicTrack?) -> Self {
+                        completed: Bool, codexTitle: String, musicVisible: Bool, track: MusicTrack?, priority: String = "automatic") -> Self {
         let hasAgent = codexVisible && (running > 0 || waiting > 0 || completed)
         let song = musicVisible ? track : nil
-        // Keep the user's selected live activity when both sources are active.
-        if let song, selectedTab == 3 || (!hasAgent && song.playing) {
+        // Preference applies only to simultaneous activities; an unavailable
+        // source never hides the other. Automatic preserves selected-tab behavior.
+        let preferMusic = priority == "music" || (priority != "agent" && selectedTab == 3)
+        if let song, (hasAgent && preferMusic && (song.playing || priority == "automatic")) || (!hasAgent && song.playing) {
             return Self(kind: .music, title: song.title, track: song, running: song.playing)
         }
         if hasAgent {

@@ -426,7 +426,7 @@ struct ShelfView: View {
             var activity = CompactActivity.resolve(selectedTab: store.selectedTab,
                 codexVisible: store.options.isTabVisible(1), running: store.cursorActiveTitle == nil ? 0 : 1,
                 waiting: store.cursorWaiting ? 1 : 0, completed: false, codexTitle: store.cursorActiveTitle ?? "Cursor",
-                musicVisible: store.options.isTabVisible(3) && music.enabled, track: music.track)
+                musicVisible: store.options.isTabVisible(3) && music.enabled, track: music.track, priority: store.activityPriority)
             activity.cursor = true
             return activity
         }
@@ -434,7 +434,7 @@ struct ShelfView: View {
         return CompactActivity.resolve(selectedTab: store.selectedTab,
             codexVisible: store.options.isTabVisible(1), running: store.activeCount, waiting: store.waitingCount,
             completed: store.recentlyCompleted != nil, codexTitle: session?.title ?? "Codex",
-            musicVisible: store.options.isTabVisible(3) && music.enabled, track: music.track)
+            musicVisible: store.options.isTabVisible(3) && music.enabled, track: music.track, priority: store.activityPriority)
     }
 
     private var expandedShelf: some View {
@@ -785,6 +785,11 @@ private struct PinCard: View {
                 Text(item.isNote == true ? L10n.text("便签") : item.kind == .text ? L10n.text("文字") : item.kind == .image ? item.title : item.kind == .link ? L10n.text("链接") : item.kind == .folder ? L10n.text("文件夹") : L10n.text("文件"))
                     .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
+                Button { hoverTask?.cancel(); store.revealInFinder(item) } label: {
+                    Image(systemName: "folder").font(.system(size: 9))
+                        .frame(width: 20, height: 24).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(L10n.text("显示保存位置"))
+                    .accessibilityLabel(L10n.text("显示保存位置"))
                 if !(item.tags ?? []).isEmpty {
                     Circle().fill(tagColor((item.tags ?? [""])[0])).frame(width: 5, height: 5)
                 }
@@ -858,8 +863,14 @@ private struct PinCard: View {
                     }
                     Button(L10n.text("复制")) { store.use(item) }
                     if item.kind != .text { Button(openTitle) { store.open(item) } }
-                    if [.image, .file, .folder].contains(item.kind) {
-                        Button(L10n.text("在 Finder 中显示")) { store.revealInFinder(item) }
+                    Button(L10n.text("显示保存位置")) { store.revealInFinder(item) }
+                }
+                if let location = store.savedLocation(for: item) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L10n.text([.text, .link].contains(item.kind) ? "保存在共享数据文件中" : "保存位置"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(location.path).font(.system(size: 10)).textSelection(.enabled)
+                            .lineLimit(2).truncationMode(.middle).help(location.path)
                     }
                 }
             }
@@ -918,9 +929,7 @@ private struct PinCard: View {
             if item.kind == .text {
                 Button(L10n.text("编辑文字")) { editedText = item.payload; showPreview = true }
             } else { Button(openTitle) { store.open(item) } }
-            if [.image, .file, .folder].contains(item.kind) {
-                Button(L10n.text("在 Finder 中显示")) { store.revealInFinder(item) }
-            }
+            Button(L10n.text("显示保存位置")) { store.revealInFinder(item) }
             Button(L10n.text("复制")) { store.use(item) }
             Button(item.isFavorite ? L10n.text("取消收藏") : L10n.text("收藏")) { store.toggleFavorite(item) }
             Button(L10n.text("编辑标签…")) { tags = (item.tags ?? []).joined(separator: ", "); tagEditor = true }
@@ -977,6 +986,7 @@ private struct CodexView: View {
     @EnvironmentObject private var store: PinStore
     private var showAll: Bool { store.showRecentSessions }
     @State private var selectedSession: CodexSession?
+    @State private var sessionQuery = ""
     var body: some View {
         VStack(spacing: 8) {
             HStack {
@@ -988,7 +998,7 @@ private struct CodexView: View {
                 }
                 Spacer()
                 Menu {
-                    Toggle(L10n.text("显示内部会话"), isOn: $store.showInternalCodexSessions)
+                    Toggle(L10n.text("显示自动审查与子任务（只读）"), isOn: $store.showInternalCodexSessions)
                 } label: {
                     Image(systemName: store.showInternalCodexSessions ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }.menuStyle(.borderlessButton).fixedSize().help(L10n.text("默认仅显示主会话；可查看内部审查与子任务"))
@@ -1000,48 +1010,19 @@ private struct CodexView: View {
                     }.frame(width: 24, height: 24).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(store.isRefreshing).help(L10n.text("刷新会话"))
             }
+            if showAll {
+                TextField(L10n.text("搜索会话名称、项目或 ID"), text: $sessionQuery)
+                    .textFieldStyle(.roundedBorder)
+            }
             if visibleSessions.isEmpty {
                 ContentUnavailableView(showAll ? L10n.text("未找到 Codex 会话") : L10n.text("还没有置顶会话"), systemImage: "sparkles", description: Text(L10n.text("点击“添加会话”选择会话；筛选菜单可显示内部会话。")))
+            } else if showAll && visibleSessions.allSatisfy({ !CodexSessionCatalog.matches($0, query: sessionQuery) }) {
+                ContentUnavailableView(L10n.text("没有匹配的会话"), systemImage: "magnifyingglass")
             } else {
                 ScrollView {
                     LazyVStack(spacing: ShelfGeometry.codexRowSpacing) {
-                        ForEach(visibleSessions) { session in
-                            HStack(spacing: 10) {
-                                let phase = store.activities[session.id]?.phase
-                                ZStack {
-                                    Circle().fill(statusColor(phase).opacity(0.12))
-                                    if phase == .running { ActivityPulse() }
-                                    else { Image(systemName: phase == .completed ? "checkmark" : phase == .waiting ? "questionmark" : phase == .interrupted ? "pause.fill" : "sparkles").foregroundStyle(statusColor(phase)) }
-                                }.frame(width: 28, height: 28)
-                                Button {
-                                    selectedSession = session
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(session.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                        HStack {
-                                            if let kind = session.internalKind {
-                                                Text(kind == .review ? L10n.text("内部审查") : L10n.text("子任务"))
-                                                    .foregroundStyle(.orange)
-                                            }
-                                            if let activity = store.activities[session.id] {
-                                                Text(L10n.text(activity.phase.title)).foregroundStyle(statusColor(activity.phase))
-                                                if activity.phase == .running, let started = activity.startedAt { Text(started, style: .timer).monospacedDigit() }
-                                            } else {
-                                                Text(L10n.text("更新于"))
-                                                Text(session.modifiedAt, style: .relative)
-                                            }
-                                        }.font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
-                                    }.frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                                }.buttonStyle(.plain)
-                                Button { store.toggleSession(session) } label: {
-                                    Image(systemName: store.pinnedSessions.contains(where: { $0.id == session.id }) ? "pin.fill" : "pin")
-                                }.buttonStyle(.plain).help(L10n.text("置顶或取消置顶"))
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 10)
-                            .frame(height: ShelfGeometry.codexRowHeight)
-                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                            .contentShape(Rectangle())
+                        ForEach(visibleSessions.filter { CodexSessionCatalog.matches($0, query: showAll ? sessionQuery : "") }) { session in
+                            sessionRow(session)
                         }
                     }
                 }.scrollIndicators(.hidden)
@@ -1061,6 +1042,49 @@ private struct CodexView: View {
                 if !Task.isCancelled { store.refreshCodex() }
             }
         }
+    }
+
+    private func sessionRow(_ session: CodexSession) -> some View {
+                            HStack(spacing: 10) {
+                                let phase = store.activities[session.id]?.phase
+                                ZStack {
+                                    Circle().fill(statusColor(phase).opacity(0.12))
+                                    if phase == .running { ActivityPulse() }
+                                    else { Image(systemName: phase == .completed ? "checkmark" : phase == .waiting ? "questionmark" : phase == .interrupted ? "pause.fill" : "sparkles").foregroundStyle(statusColor(phase)) }
+                                }.frame(width: 28, height: 28)
+                                Button {
+                                    selectedSession = session
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(session.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                                        HStack(spacing: 5) {
+                                            Text(session.project.isEmpty || session.project == "本机会话" ? L10n.text("项目未知") : URL(fileURLWithPath: session.project).lastPathComponent)
+                                                .lineLimit(1)
+                                            Text("·")
+                                            if let kind = session.internalKind {
+                                                Text(kind == .review ? L10n.text("内部审查") : L10n.text("子任务"))
+                                                    .foregroundStyle(.orange)
+                                            }
+                                            if let activity = store.activities[session.id] {
+                                                Text(L10n.text(activity.phase.title)).foregroundStyle(statusColor(activity.phase))
+                                                if activity.phase == .running, let started = activity.startedAt { Text(started, style: .timer).monospacedDigit() }
+                                            } else {
+                                                Text(L10n.text("更新于"))
+                                                Text(session.modifiedAt, style: .relative)
+                                            }
+                                        }.font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                                    }.frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                                    .help(session.title + "\n" + session.project + "\nID: " + session.id)
+                                Button { store.toggleSession(session) } label: {
+                                    Image(systemName: store.pinnedSessions.contains(where: { $0.id == session.id }) ? "pin.fill" : "pin")
+                                }.buttonStyle(.plain).help(L10n.text("置顶或取消置顶"))
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 10)
+                            .frame(height: ShelfGeometry.codexRowHeight)
+                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
     }
 
     private var visibleSessions: [CodexSession] {

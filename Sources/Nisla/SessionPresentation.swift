@@ -64,3 +64,62 @@ struct ReviewSummary: Equatable {
     var outcomeLabel: String { switch outcome { case "allow": "允许"; case "deny", "reject": "拒绝"; default: "需确认" } }
     var authorizationLabel: String { switch authorization { case "low": "授权依据较弱"; case "medium": "部分授权"; case "high": "授权明确"; default: "授权未知" } }
 }
+
+/// Local metadata only. The database is optional and opened read-only; older
+/// installations continue to use the JSONL scan when its schema is unavailable.
+enum CodexSessionCatalog {
+    static func merge(local: [CodexSession], remote: [CodexSession]) -> [CodexSession] {
+        var values = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for session in remote {
+            if let known = values[session.id] {
+                var merged = SessionProvenance.enriched(session, local: [known])
+                if !known.title.isEmpty { merged = CodexSession(id: merged.id, title: known.title,
+                    project: known.project == "本机会话" || known.project.isEmpty ? merged.project : known.project,
+                    modifiedAt: known.modifiedAt, isRunning: merged.isRunning,
+                    sourcePath: merged.sourcePath, internalKind: merged.internalKind, parentThreadID: merged.parentThreadID) }
+                values[session.id] = merged
+            } else { values[session.id] = session }
+        }
+        return values.values.sorted { $0.modifiedAt == $1.modifiedAt ? $0.id < $1.id : $0.modifiedAt > $1.modifiedAt }
+    }
+
+    static func matches(_ session: CodexSession, query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty || [session.title, session.project, session.id].contains { $0.localizedCaseInsensitiveContains(term) }
+    }
+
+    static func read(home: URL) -> [CodexSession] {
+        let root = home.appendingPathComponent(".codex")
+        let databases = ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("state_") && $0.pathExtension == "sqlite" }
+            .sorted { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedDescending }
+        for database in databases {
+          for titleExpression in ["COALESCE(NULLIF(name, ''), title)", "title"] {
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+            process.arguments = ["-readonly", "-json", database.path,
+                "SELECT id, substr(\(titleExpression),1,512) AS title, cwd, updated_at, source, rollout_path FROM threads WHERE archived = 0 ORDER BY updated_at DESC LIMIT 1000;"]
+            process.standardOutput = pipe; process.standardError = FileHandle.nullDevice
+            guard (try? process.run()) != nil else { continue }
+            let deadline = DispatchWorkItem { if process.isRunning { process.terminate() } }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: deadline)
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit(); deadline.cancel()
+            guard process.terminationStatus == 0,
+                  let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { continue }
+            return rows.compactMap { row in
+                guard let id = row["id"] as? String else { return nil }
+                var metadata = row
+                if let source = row["source"] as? String, let bytes = source.data(using: .utf8),
+                   let object = try? JSONSerialization.jsonObject(with: bytes) { metadata["source"] = object }
+                let provenance = SessionProvenance.classify(metadata)
+                return CodexSession(id: id, title: row["title"] as? String ?? "Codex 会话",
+                    project: row["cwd"] as? String ?? "", modifiedAt: Date(timeIntervalSince1970: (row["updated_at"] as? NSNumber)?.doubleValue ?? 0),
+                    isRunning: false, sourcePath: row["rollout_path"] as? String,
+                    internalKind: provenance.kind, parentThreadID: provenance.parent)
+            }
+          }
+        }
+        return []
+    }
+}
