@@ -171,8 +171,22 @@ final class PinStore: ObservableObject {
     private var completedUntil: Date = .distantPast
     private var clipboardChange = NSPasteboard.general.changeCount
     private var capturingAutomatic = false
-    var activeCount: Int { pinnedSessions.filter { activities[$0.id]?.phase == .running }.count }
-    var waitingCount: Int { pinnedSessions.filter { activities[$0.id]?.phase == .waiting }.count }
+    var monitoredSessions: [CodexSession] {
+        CodexSessionCatalog.merge(local: codexSessions, remote: connectedCodexSessions + pinnedSessions)
+            .filter { $0.internalKind == nil }
+    }
+    var activeCount: Int { monitoredSessions.filter { activities[$0.id]?.phase == .running }.count }
+    var waitingCount: Int { monitoredSessions.filter { activities[$0.id]?.phase == .waiting }.count }
+    var activeAgentSession: CodexSession? {
+        monitoredSessions.first { activities[$0.id]?.phase == .waiting }
+            ?? monitoredSessions.first { activities[$0.id]?.phase == .running }
+    }
+    var displaysCursorActivity: Bool {
+        (cursorActiveTitle != nil || cursorWaiting) && (activeCount == 0 && waitingCount == 0 || agentProvider == "cursor")
+    }
+    var hasAgentActivity: Bool {
+        activeCount > 0 || waitingCount > 0 || recentlyCompleted != nil || cursorActiveTitle != nil || cursorWaiting
+    }
     private var refreshTask: Task<Void, Never>?
     private var storageReadable = true
     private(set) var persistenceError: String?
@@ -212,7 +226,12 @@ final class PinStore: ObservableObject {
         if interactive {
             refreshCodex()
             monitorTask = Task { @MainActor [weak self] in
+                var scans = 0
                 while !Task.isCancelled {
+                    // Discover conversations created outside Nisla even when
+                    // the Agent page has never been opened.
+                    if scans % 5 == 0 { self?.refreshCodex() }
+                    scans += 1
                     self?.refreshActivities()
                     self?.pollClipboard()
                     try? await Task.sleep(for: .seconds(2))
@@ -489,10 +508,6 @@ final class PinStore: ObservableObject {
     func toggleSession(_ session: CodexSession) {
         if pinnedSessions.contains(where: { $0.id == session.id }) { pinnedSessions.removeAll { $0.id == session.id } }
         else { pinnedSessions.append(session) }
-        let pinnedIDs = Set(pinnedSessions.map(\.id))
-        activities = activities.filter { pinnedIDs.contains($0.key) }
-        monitoredDates = monitoredDates.filter { pinnedIDs.contains($0.key) }
-        if let recentlyCompleted, !pinnedIDs.contains(recentlyCompleted) { self.recentlyCompleted = nil }
         if let data = try? encoder.encode(pinnedSessions) { preferences.set(data, forKey: "pinnedSessions") }
         if interactive { refreshActivities() }
     }
@@ -500,7 +515,8 @@ final class PinStore: ObservableObject {
     private func refreshActivities() {
         guard activityTask == nil else { return }
         if recentlyCompleted != nil, Date.now > completedUntil { recentlyCompleted = nil }
-        let sessions = pinnedSessions.map { pin in codexSessions.first(where: { $0.id == pin.id }) ?? pin }
+        let sessions = monitoredSessions
+        let pinnedIDs = Set(pinnedSessions.map(\.id))
         let dates = monitoredDates
         let previousActivities = activities
         activityTask = Task { @MainActor in
@@ -513,6 +529,9 @@ final class PinStore: ObservableObject {
                     }
                     let date = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date) ?? .distantPast
                     let previous = previousActivities[session.id]
+                    // Old unpinned histories cannot be live. Avoid parsing every
+                    // historical transcript when automatic monitoring starts.
+                    if previous == nil && !pinnedIDs.contains(session.id) && Date.now.timeIntervalSince(date) > 600 { continue }
                     if dates[session.id] != date || (Date.now.timeIntervalSince(date) > 600 && (previous?.phase == .running || previous?.phase == .waiting)) {
                         updates[session.id] = ActivityReader.read(path: path, previous: previous?.phase == .unknown ? nil : previous)
                     }
@@ -520,7 +539,7 @@ final class PinStore: ObservableObject {
                 return updates
             }.value
             for (id, activity) in updates {
-                guard pinnedSessions.contains(where: { $0.id == id }) else { continue }
+                guard monitoredSessions.contains(where: { $0.id == id }) else { continue }
                 if let previous = activities[id], previous.phase == .running || previous.phase == .waiting,
                    activity.phase == .completed {
                     recentlyCompleted = id

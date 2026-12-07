@@ -535,7 +535,7 @@ final class IslandPanel: NSPanel {
                      height: layout.headerHeight + (compactConnection ? 0 : 96))
             : NSSize(width: expanded ? expandedWidth : dock == "top" ? (widePresentation ? max(270, notchWidth + 210) : notchWidth + mode.extraWidth) : 24, height: expanded ? layout.headerHeight + bodyHeight + ShelfGeometry.footerHeight : dock == "top" ? layout.headerHeight : 96)
         if floating, !expanded, !hudVisible, !connectionVisible {
-            let codexActive = store.options.isTabVisible(1) && (store.activeCount > 0 || store.waitingCount > 0 || store.recentlyCompleted != nil)
+            let codexActive = store.options.isTabVisible(1) && store.hasAgentActivity
             let musicActive = store.options.isTabVisible(3) && MusicStore.shared.enabled && MusicStore.shared.track != nil
             size.width = FloatingIslandGeometry.compactWidth(hasActivity: codexActive || musicActive)
         } else if floating, compactConnection { size.width = FloatingIslandGeometry.compactWidth(hasActivity: true) }

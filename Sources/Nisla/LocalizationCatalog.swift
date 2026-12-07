@@ -4,6 +4,8 @@ import Foundation
 /// is translated; filenames, notes, song titles and session content stay intact.
 enum LocalizationCatalog {
     static let english: [String: String] = [
+        "置顶会话": "Pin conversations",
+        "运行状态自动展示，无需置顶。可置顶常用会话，方便查看聊天。": "Task activity appears automatically without pinning. Pin frequent conversations for quick access to chats.",
         "显示保存位置": "Reveal saved location",
         "保存位置": "Saved location",
         "保存在共享数据文件中": "Stored in the shared data file",

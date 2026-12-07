@@ -19,6 +19,17 @@ Nisla 是一个原生 macOS 屏幕边缘收纳与实时活动工具。把文字�
 
 项目仍处于测试阶段，欢迎反馈使用体验和兼容性问题。
 
+## 0.2.61 更新
+
+- Codex 主任务运行状态自动展示，无需添加或置顶会话；后台定期发现新会话。
+- 已连接的 Cursor ACP 任务运行时自动展示，不再受当前 Agent 页所选提供方限制。
+- “添加会话”改名为“置顶会话”，仅用于固定查看聊天；取消置顶不会停止活动检测。
+- 保留 Agent 与音乐的活动优先级设置，贴顶和悬浮模式同步展示活动状态。
+
+版本 `0.2.61`，构建号 `64`。编译、会话与文案回归检查通过；真实桌面行为仍需验证。详见 [发布说明](docs/releases/v0.2.61.md)。
+
+**English:** Version 0.2.61 (build 64) displays Codex main-task activity without pinning conversations and discovers new local conversations in the background. Connected Cursor ACP tasks appear regardless of the selected Agent page. Pinning remains optional for quick chat access; music/Agent priority is preserved. Cursor editor chats outside the connected ACP session are not monitored.
+
 ## 0.2.60 更新
 
 - 会话列表增加项目名、搜索与当前名称读取，合并本地及服务记录，默认排除归档会话。
@@ -221,7 +232,7 @@ GitHub 自动生成的 `Source code (zip)` 是源码，不是可直接运行的�
    ```
 
 4. 选择 **独立 CLI 服务（继续已保存会话）**，点击 **连接 / 重连**。此模式无需手动在终端再启动一份服务，控制 Socket 输入框会禁用。状态显示“已连接独立 Codex 服务（非桌面共享连接）”后再进行下一步；连接本身不会自动发送模型任务。
-5. 展开刘海 → **Codex** → **添加会话**，从“最近会话”中选择一个主会话；点击图钉可加入置顶列表。点击会话标题打开对话，等待可写性检查完成。如果只想看最近会话，可以直接点击，不必先置顶。
+5. 展开刘海 → **Codex** → **置顶会话**，从“最近会话”中选择一个主会话；点击图钉可加入置顶列表。点击会话标题打开对话，等待可写性检查完成。如果只想看最近会话，可以直接点击，不必先置顶。Codex 主任务运行状态自动从本地会话记录检测，无需置顶；Cursor 活动来自已连接的 ACP 任务，尚不包括编辑器内其他聊天。
 6. 输入内容，点 **发送** 或按回车；`Shift＋回车` 换行。消息会立即显示，随后显示等待、流式回复和结束状态；发送失败会保留草稿，不自动重发。
 7. 运行中，**追加**用于补充指令；右上角 **停止**用于请求中断当前连接已知的运行轮次。先显示“正在停止…”，收到服务端结束确认后显示“已中断”，保留已有回复。失败或确认超时会提示重试，不会伪装成已经停止。
 

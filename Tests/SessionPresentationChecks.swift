@@ -84,6 +84,24 @@ import AppKit
         priorityStore.activityPriority = "music"
         let restoredStore = PinStore(storageDirectory: folder, preferences: priorityPreferences, interactive: false)
         precondition(restoredStore.activityPriority == "music")
+        store.codexSessions = [main, child]
+        store.connectedCodexSessions = []
+        store.pinnedSessions = []
+        store.activities[main.id] = SessionActivity(phase: .running)
+        store.activities[child.id] = SessionActivity(phase: .running)
+        precondition(store.activeCount == 1, "Unpinned main tasks animate; internal child tasks do not double count")
+        precondition(store.hasAgentActivity && store.activeAgentSession?.id == main.id)
+        store.toggleSession(main)
+        store.toggleSession(main)
+        precondition(store.activeCount == 1 && store.activities[main.id]?.phase == .running)
+        store.agentProvider = "cursor"
+        precondition(!store.displaysCursorActivity, "Selecting Cursor must not hide a running Codex task")
+        store.activities[main.id] = SessionActivity(phase: .completed)
+        store.cursorActiveTitle = "Cursor fixture"
+        store.agentProvider = "codex"
+        precondition(store.displaysCursorActivity && store.hasAgentActivity)
+        store.cursorActiveTitle = nil
+        precondition(!store.hasAgentActivity)
         let old = try JSONEncoder().encode(main)
         let decoded = try JSONDecoder().decode(CodexSession.self, from: old)
         precondition(decoded.internalKind == nil)

@@ -1,6 +1,15 @@
-Nisla 0.2.60 · 本地测试分享版（原 Island）
+Nisla 0.2.61 · 本地测试分享版（原 Island）
 
 系统要求：macOS 14 或更新版本，支持 Apple 芯片和 Intel Mac。
+
+0.2.61 更新（构建号 64）
+- Codex 主任务运行状态自动展示，无需添加或置顶会话；后台定期发现新会话。
+- 已连接的 Cursor ACP 任务运行时自动展示，不再受当前 Agent 页所选提供方限制。
+- “添加会话”改名为“置顶会话”，仅用于固定查看聊天；取消置顶不会停止活动检测。
+- 保留 Agent 与音乐的活动优先级设置，贴顶和悬浮模式同步展示活动状态。
+- 不检测 Cursor 编辑器中未接入 ACP 的其他聊天；真实桌面行为仍需验证。
+
+English: Version 0.2.61 (build 64) displays Codex main-task activity without pinning conversations and discovers new local conversations in the background. Connected Cursor ACP tasks appear regardless of the selected Agent page. Pinning remains optional for quick chat access; music/Agent priority is preserved. Cursor editor chats outside the connected ACP session are not monitored.
 
 0.2.60 更新（构建号 63）
 - 会话列表新增项目名、搜索和当前名称读取，默认排除归档会话。

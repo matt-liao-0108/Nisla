@@ -422,7 +422,7 @@ struct ShelfView: View {
     }
 
     private var compactActivity: CompactActivity {
-        if store.agentProvider == "cursor" {
+        if store.displaysCursorActivity {
             var activity = CompactActivity.resolve(selectedTab: store.selectedTab,
                 codexVisible: store.options.isTabVisible(1), running: store.cursorActiveTitle == nil ? 0 : 1,
                 waiting: store.cursorWaiting ? 1 : 0, completed: false, codexTitle: store.cursorActiveTitle ?? "Cursor",
@@ -430,7 +430,7 @@ struct ShelfView: View {
             activity.cursor = true
             return activity
         }
-        let session = store.pinnedSessions.first { store.activities[$0.id]?.phase == .running || store.activities[$0.id]?.phase == .waiting }
+        let session = store.activeAgentSession
         return CompactActivity.resolve(selectedTab: store.selectedTab,
             codexVisible: store.options.isTabVisible(1), running: store.activeCount, waiting: store.waitingCount,
             completed: store.recentlyCompleted != nil, codexTitle: session?.title ?? "Codex",
@@ -1002,7 +1002,7 @@ private struct CodexView: View {
                 } label: {
                     Image(systemName: store.showInternalCodexSessions ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }.menuStyle(.borderlessButton).fixedSize().help(L10n.text("默认仅显示主会话；可查看内部审查与子任务"))
-                Button(showAll ? L10n.text("返回置顶") : L10n.text("添加会话")) { store.showRecentSessions.toggle() }.buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
+                Button(showAll ? L10n.text("返回置顶") : L10n.text("置顶会话")) { store.showRecentSessions.toggle() }.buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
                 Button { store.refreshCodex() } label: {
                     ZStack {
                         if store.isRefreshing { ProgressView().controlSize(.mini) }
@@ -1015,7 +1015,7 @@ private struct CodexView: View {
                     .textFieldStyle(.roundedBorder)
             }
             if visibleSessions.isEmpty {
-                ContentUnavailableView(showAll ? L10n.text("未找到 Codex 会话") : L10n.text("还没有置顶会话"), systemImage: "sparkles", description: Text(L10n.text("点击“添加会话”选择会话；筛选菜单可显示内部会话。")))
+                ContentUnavailableView(showAll ? L10n.text("未找到 Codex 会话") : L10n.text("还没有置顶会话"), systemImage: "sparkles", description: Text(L10n.text("运行状态自动展示，无需置顶。可置顶常用会话，方便查看聊天。")))
             } else if showAll && visibleSessions.allSatisfy({ !CodexSessionCatalog.matches($0, query: sessionQuery) }) {
                 ContentUnavailableView(L10n.text("没有匹配的会话"), systemImage: "magnifyingglass")
             } else {
